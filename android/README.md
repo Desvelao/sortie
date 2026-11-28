@@ -23,8 +23,9 @@ Native Android (Kotlin, Jetpack Compose, Material 3). Everything builds inside D
   they continue when you leave the app, and they can be cancelled without leaving partial files.
 - **History** lists every copy of a file. A copy interrupted by a crash or a kill is marked as interrupted, and
   leftover temporary files are reported (and removed only if you ask).
-- **Previews** for images (with EXIF rotation), text, PDF (page by page, with buttons or Page Up / Page Down; tap a page to zoom it full screen), audio (cover, tags, playback with a
-  position slider), video (frame) and other files (details). Every file has **Open with…** (Ctrl+E).
+- **Previews** for images (with EXIF rotation), text, PDF (page by page, with buttons or Page Up / Page Down; tap a
+  page to zoom it full screen), audio (cover, tags, playback with a position slider), video (frame) and other files
+  (details). Every file has **Open with…** (Ctrl+E).
 - English and Spanish.
 
 ## Screenshots
@@ -41,6 +42,11 @@ Taken on an Android 16 emulator (1080×2400) with a few demo files.
     <td align="center"><img src="docs/screenshots/copy-finished.png" width="220" alt="Copy finished sheet with copied, skipped and failed counts"><br>Results: copied, skipped, failed</td>
     <td align="center"><img src="docs/screenshots/profiles.png" width="220" alt="Profiles list"><br>Profiles</td>
     <td align="center"><img src="docs/screenshots/profile-editor.png" width="220" alt="Profile editor, general tab"><br>Edit a profile</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/audio-player.png" width="220" alt="Audio preview with cover, tags, pause button and position slider"><br>Listen to audio before tagging it</td>
+    <td align="center"><img src="docs/screenshots/pdf-preview.png" width="220" alt="PDF preview showing page 2 of 4 with page and zoom buttons"><br>Browse the pages of a PDF</td>
+    <td align="center"><img src="docs/screenshots/pdf-zoom.png" width="220" alt="A PDF page full screen"><br>Read a page full screen and zoom it</td>
   </tr>
 </table>
 

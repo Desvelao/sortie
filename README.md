@@ -17,6 +17,7 @@ Both apps share the version number (`VERSION`) and the **profile** format: a YAM
 
 <p>
   <img src="android/docs/screenshots/sorter.png" width="200" alt="Android sorter screen">
+  <img src="android/docs/screenshots/audio-player.png" width="200" alt="Android audio preview with player controls">
   <img src="android/docs/screenshots/copy-finished.png" width="200" alt="Android copy results">
   <img src="android/docs/screenshots/profile-editor.png" width="200" alt="Android profile editor">
 </p>
