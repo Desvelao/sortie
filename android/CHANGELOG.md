@@ -14,6 +14,7 @@ workflow publishes the matching section as the GitHub Release notes.
 - Tap a PDF page to read it full screen: pinch or double-tap to zoom, drag to move.
 
 ### Fixed
+- The status bar icons of the folder browser are readable in the light theme.
 - The audio preview keeps the cover and the player controls visible; the details scroll, title first.
 - Audio files without a date no longer get the year 1904 or the date the file was created.
 - Playing a broken or unsupported audio file shows a message instead of failing.
