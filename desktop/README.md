@@ -25,6 +25,8 @@ State is saved continuously: closing the app loses nothing; the active profile, 
 | Toggle tag | 1–9 (per tag) | | Edit manual variable value | Ctrl+Y |
 | Select directory | Ctrl+O | | Play/pause audio | Space |
 | Settings | Ctrl+, | | Close dialog / cancel copy | Escape (fixed) |
+| Open with default application | Ctrl+E | | Previous / next PDF page | PageUp / PageDown |
+| Zoom PDF page in / out | Ctrl+Up / Ctrl+Down | | | |
 
 Keys in the `shortcuts` map of `config.json` are these action IDs (the Settings dialog is the easier way to edit them):
 
@@ -34,6 +36,8 @@ Keys in the `shortcuts` map of `config.json` are these action IDs (the Settings 
 | `first` / `last` | First / last file | `copy_current` | Copy current file |
 | `open_dir` | Select input directory | `focus_year` | Edit manual variable value |
 | `settings` | Open settings | `play` | Play / pause audio |
+| `open_external` | Open with default application | `page_prev` / `page_next` | Previous / next PDF page |
+| `zoom_in` / `zoom_out` | Zoom the PDF page | | |
 
 Bindings are `Key` or `Ctrl+Key`, `Alt+Key`, `Ctrl+Shift+Key` (Shift needs Ctrl or Alt). Tag keys are single keys A–Z, 0–9, F1–F12 and cannot collide with plain application keys. Changes apply on Save, no restart. Shortcuts never fire while a text field has focus.
 
@@ -61,7 +65,8 @@ tags:
 In the window: pick a profile in the **Profile** selector; **Edit file** opens it in your editor (`$VISUAL`/`$EDITOR`, or the *Profile editor* setting), **Show in folder** reveals it, and edits are picked up automatically when you save (an invalid edit is reported and the previous version stays in use). **Profiles ▾** creates, duplicates, renames, deletes, imports and exports profiles. Tagging is kept per profile. Full reference: [docs/PROFILES.md](../docs/PROFILES.md).
 
 ## Previews (optional; a failing or missing preview never blocks sorting)
-Images (JPG/PNG/GIF/BMP/TIFF/WebP, EXIF orientation/date; SVG), text (first 64 KiB), PDF (metadata, page count, first-page text — no page rendering), audio (tags, duration; playback for MP3/FLAC/OGG/16-bit WAV via Oto), video (MP4/MOV/MKV/WebM/AVI metadata only). Unknown files show generic metadata and *Open with default application*.
+Images (JPG/PNG/GIF/BMP/TIFF/WebP, EXIF orientation/date; SVG), text (first 64 KiB), PDF (pages drawn one at a time, browsed with ◀ ▶ or PageUp/PageDown, zoomed with the buttons or Ctrl+Up/Ctrl+Down and moved with the wheel or scroll bars, plus metadata; drawn by PDFium as sandboxed WebAssembly, the first PDF after start-up takes a few seconds), audio (tags, duration; playback for MP3/FLAC/OGG/16-bit WAV via Oto), video (MP4/MOV/MKV/WebM/AVI metadata only). Audio has a position slider. Unknown files show generic metadata.
+Every file has *Open with default application* (Ctrl+E, uses `xdg-open`). That application gets the real file and could change it; Sortie itself never modifies sources. Unlike Android, there is no app chooser.
 The **filmstrip** shows thumbnails of neighbouring files; thumbnails are cached as JPEGs in `~/.cache/sortie/thumbnails` (size-limited, least-recently-used pruned, safe to delete).
 
 ## Destinations and copying
@@ -101,7 +106,7 @@ Download `sortie-VERSION-linux-amd64.tar.gz`, check it with `sha256sum -c sortie
 - Verified distributions (clean containers, release archive, see docs/RELEASE.md): Debian 12, Ubuntu 22.04, Ubuntu 24.04, Fedora 41, Arch Linux, openSUSE Tumbleweed. Not supported: glibc < 2.34 (Debian 11, Ubuntu 20.04) and musl (Alpine).
 
 ## Known limitations
-- No PDF page rendering/zoom and no video frame preview/playback (no suitable pure-Go library); AAC/M4A is metadata-only.
+- A zoomed PDF page is not drawn again at higher resolution, so large zooms in a big window look soft. No video frame preview/playback; AAC/M4A is metadata-only. The filmstrip has no PDF thumbnails.
 - The clean-environment tests use Xvfb with Mesa software rendering. Real GPUs, real Wayland sessions, real sound devices and other CPU architectures (e.g. aarch64) have not been tested.
 - Mouse-driven parts (filmstrip, tag panel clicks) and the settings dialogs have been exercised through Fyne's test driver only, not by hand on a real display.
 - The destination root must already exist; the app never creates it (protects against unmounted drives).

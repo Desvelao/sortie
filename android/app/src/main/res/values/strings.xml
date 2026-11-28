@@ -98,6 +98,13 @@
     <!-- previews -->
     <string name="no_preview">No preview</string>
     <string name="open_with">Open with…</string>
+    <string name="open_failed">This file could not be opened</string>
+    <string name="play_failed">This file cannot be played</string>
+    <string name="playback_position">Playback position</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="zoom_page">Zoom page</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="file_size">Size: %1$s</string>

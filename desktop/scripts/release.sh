@@ -82,6 +82,10 @@ while read -r path ver dir; do
   printf '  %-45s %-32s %s\n' "$path" "$ver" "$kind"
   { echo "================================================================"; echo "$path $ver"; echo "================================================================"; cat $files; echo; } >> "$LIC"
 done < "$WORK/mods"
+# PDFium is a WebAssembly blob inside go-pdfium: no module license file covers it
+pdfium=$(go list -m -f '{{.Version}}' github.com/klippa-app/go-pdfium)
+grep -qF "go-pdfium $pdfium" packaging/licenses/pdfium.txt || die "packaging/licenses/pdfium.txt is not for go-pdfium $pdfium: review the PDFium notices"
+{ echo "================================================================"; echo "PDFium"; echo "================================================================"; cat packaging/licenses/pdfium.txt; echo; } >> "$LIC"
 { echo "================================================================"; echo "Go standard library and runtime"; echo "================================================================"; cat "$(go env GOROOT)/LICENSE"; } >> "$LIC"
 [ $bad = 0 ] || die "a dependency has no license file or a copyleft license; review before releasing"
 echo "$(wc -l < "$WORK/mods") modules, all with permissive license files"

@@ -241,3 +241,38 @@ func TestExecWaitSuccessFailureAndTimeout(t *testing.T) {
 		t.Errorf("the wait was not bounded: %v", d)
 	}
 }
+
+func TestOpenFile(t *testing.T) {
+	path := "/p/a file; rm -rf ~.pdf"
+	got, err := OpenFileCmd(env(nil, "xdg-open"), path)
+	if err != nil || !reflect.DeepEqual(got, []string{"xdg-open", path}) {
+		t.Fatalf("%q %v", got, err)
+	}
+	if err := OpenFile(env(nil), path, func([]string, bool) error { t.Fatal("ran"); return nil }); err == nil {
+		t.Fatal("missing xdg-open must be reported")
+	}
+}
+
+func TestExecReportReportsEarlyFailure(t *testing.T) {
+	failed := make(chan error, 1)
+	run := ExecReport(func(err error) { failed <- err })
+	if err := run([]string{"sh", "-c", "echo no handler >&2; exit 3"}, false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-failed:
+		if !strings.Contains(err.Error(), "no handler") {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("failure not reported")
+	}
+	if err := run([]string{"true"}, false); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-failed:
+		t.Fatalf("success reported as %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+}

@@ -85,12 +85,20 @@ object Storage {
 
     fun mime(file: File): String = Mime.detect(file) { ext -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.removePrefix(".")) }
 
-    /** Opens a file with whatever app the user has for it; false when there is none. */
+    /** The system chooser of apps that can view [uri], which get read-only access to it. */
+    fun openWithIntent(uri: Uri, mime: String): Intent {
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime.ifEmpty { "*/*" })
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return Intent.createChooser(view, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /**
+     * Lets the user pick an app for a file (the chooser itself says when there is none); false when
+     * the file cannot be handed over.
+     */
     fun openWith(context: Context, f: FileEntry): Boolean = try {
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", File(f.path))
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, f.mime.ifEmpty { "*/*" })
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        context.startActivity(openWithIntent(uri, f.mime))
         true
     } catch (_: Exception) {
         false

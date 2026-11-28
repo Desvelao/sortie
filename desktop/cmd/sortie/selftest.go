@@ -19,6 +19,7 @@ import (
 	"sortie/internal/copier"
 	"sortie/internal/database"
 	"sortie/internal/logging"
+	"sortie/internal/pdfrender/pdftest"
 	"sortie/internal/preview"
 	"sortie/internal/profile"
 	"sortie/internal/scanner"
@@ -162,6 +163,16 @@ func runSelfTest() int {
 	step("image preview", orErr(nil, pv.Kind == preview.KindImage && pv.Image != nil, "no image preview"))
 	pv = preview.Default().Create(filepath.Join(in, "ñandú_2018 日本.txt"), "text/plain", ".txt")
 	step("text preview", orErr(nil, pv.Kind == preview.KindText && strings.HasPrefix(pv.Text, "unicode"), "no text preview"))
+	pdfPath := filepath.Join(tmp, "pages.pdf")
+	err = os.WriteFile(pdfPath, pdftest.Document(2), 0o600)
+	if err == nil {
+		pv = preview.Default().Create(pdfPath, "application/pdf", ".pdf")
+		err = orErr(nil, pv.Image != nil && pv.Pages == 2, fmt.Sprintf("no page rendered: %v", pv.Notes))
+	}
+	if err == nil {
+		_, err = preview.PDFPage(pdfPath, 1)
+	}
+	step("PDF page rendering (embedded engine)", err)
 	th := cache.NewThumbnails(filepath.Join(tmp, "thumbs"), 10<<20)
 	st, _ := os.Stat(filepath.Join(in, "Photo_2020.png"))
 	_, _, err = th.Load(filepath.Join(in, "Photo_2020.png"), st.Size(), st.ModTime(), func() (image.Image, error) {

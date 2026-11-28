@@ -2,28 +2,46 @@ package preview
 
 import (
 	"fmt"
+	"image"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"sortie/internal/media"
+	"sortie/internal/pdfrender"
 )
 
-// PDFHandler shows PDF metadata, page count and a first-page text excerpt.
-// Page rendering would need a native rasteriser (not available as a
-// permissively licensed pure-Go library), so the UI offers "open with the
-// default application" for visual inspection.
+// PDFHandler shows the first page, drawn by package pdfrender, with the PDF
+// metadata. When the page cannot be drawn it falls back to a text excerpt.
 type PDFHandler struct{}
 
 func (PDFHandler) CanHandle(mime, ext string) bool {
 	return strings.EqualFold(ext, ".pdf") || mime == "application/pdf"
 }
 
-func (PDFHandler) CreatePreview(path string) (Preview, error) {
-	info, err := media.ReadPDF(path, true)
+// MinTimeout allows for the rendering engine being compiled on first use,
+// which takes much longer on a slow machine than any later page.
+func (PDFHandler) MinTimeout() time.Duration { return time.Minute }
+
+// PDFPage draws page index (from 0) of a PDF for display.
+func PDFPage(path string, index int) (image.Image, error) {
+	r, err := pdfrender.Page(path, index, maxPreviewDim)
 	if err != nil {
-		return Preview{}, fmt.Errorf("cannot read PDF: %w", err)
+		return nil, err
+	}
+	return r.Image, nil
+}
+
+func (PDFHandler) CreatePreview(path string) (Preview, error) {
+	info, metaErr := media.ReadPDF(path, true)
+	page, renderErr := pdfrender.Page(path, 0, maxPreviewDim)
+	if metaErr != nil && renderErr != nil {
+		return Preview{}, fmt.Errorf("cannot read PDF: %w", metaErr)
 	}
 	p := Preview{Kind: KindPDF}
+	if renderErr == nil {
+		p.Image, p.Pages, info.Pages = page.Image, page.Pages, page.Pages
+	}
 	add := func(l, v string) {
 		if v = strings.TrimSpace(v); v != "" && utf8.ValidString(v) {
 			p.Fields = append(p.Fields, Field{l, v})
@@ -38,6 +56,10 @@ func (PDFHandler) CreatePreview(path string) (Preview, error) {
 	if !info.Created.IsZero() {
 		add("Created", info.Created.Format("2006-01-02 15:04"))
 	}
+	if renderErr == nil {
+		return p, nil
+	}
+	p.Notes = append(p.Notes, "Page rendering unavailable: "+renderErr.Error())
 	if t := info.FirstPageText; t != "" {
 		if len(t) > 4000 {
 			t = strings.ToValidUTF8(t[:4000], "") + "…"

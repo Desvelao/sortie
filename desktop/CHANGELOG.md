@@ -7,7 +7,15 @@ change that also applies to Android must be recorded in `../android/CHANGELOG.md
 
 ## [Unreleased]
 
+### Added
+- Every file, including images and text, has an *Open with default application* button; the new shortcut Ctrl+E (configurable) does the same.
+- A slider to move within the audio being played.
+- PDF previews show the pages themselves, with buttons and PageUp/PageDown (configurable) to browse them, and zoom (buttons or Ctrl+Up/Ctrl+Down).
+
 ### Fixed
+- The audio and open buttons stay in view when the file details do not fit.
+- Opening a file externally pauses the built-in audio player.
+- A message is shown when no application can open a file, instead of only logging it.
 - A destination is no longer shown as ready when the destination folder is missing or is not a folder; the check now gives the same message the copy would.
 - The Copy button for the current file is disabled while none of its destinations can be copied: the destination folder does not exist, the path is invalid, or a variable of the template has no value.
 

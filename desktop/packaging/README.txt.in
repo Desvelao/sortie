@@ -35,6 +35,7 @@ REQUIREMENTS
     Only libGL, libX11 and libwayland-client are linked at start-up; the others are loaded
     when needed (cursors, multi-monitor, keyboard layouts, Wayland).
   * Optional: PulseAudio/PipeWire-pulse or ALSA for audio playback.
+  * Optional: xdg-utils (xdg-open) to open files and folders with other applications.
 
 CHECK YOUR SYSTEM
   ./sortie --version      prints the version

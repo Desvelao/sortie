@@ -92,3 +92,20 @@ func TestResolveLenientKeepsOtherCustomBindings(t *testing.T) {
 		t.Fatal(problems)
 	}
 }
+
+// A configuration written before an action existed may already use its default.
+func TestResolveNewActionDefaultYieldsToExistingBinding(t *testing.T) {
+	old := map[string]string{"copy_all": "Ctrl+E"}
+	r, err := Resolve(old, nil)
+	if err != nil || r["copy_all"].String() != "Ctrl+E" {
+		t.Fatal(r, err)
+	}
+	if _, bound := r["open_external"]; bound {
+		t.Fatal("open_external must stay unbound")
+	}
+	// set explicitly, the clash is still an error
+	old["open_external"] = "Ctrl+E"
+	if _, err := Resolve(old, nil); err == nil {
+		t.Fatal("explicit duplicate accepted")
+	}
+}

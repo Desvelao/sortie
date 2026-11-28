@@ -205,6 +205,15 @@ func OpenDirCmd(env Env, dir string) ([]string, error) {
 	return []string{"xdg-open", dir}, nil
 }
 
+// OpenFileCmd returns the command that opens a file with the desktop's default
+// application.
+func OpenFileCmd(env Env, path string) ([]string, error) {
+	if _, err := env.LookPath("xdg-open"); err != nil {
+		return nil, errors.New("xdg-open is not installed")
+	}
+	return []string{"xdg-open", path}, nil
+}
+
 // Runner starts a command. wait=true waits for it and reports failure (used
 // for short helpers such as dbus-send); otherwise it is started detached.
 type Runner func(argv []string, wait bool) error
@@ -242,11 +251,36 @@ func Open(env Env, dir string, run Runner) error {
 	return run(argv, false)
 }
 
+// OpenFile opens path with the desktop's default application.
+func OpenFile(env Env, path string, run Runner) error {
+	argv, err := OpenFileCmd(env, path)
+	if err != nil {
+		return err
+	}
+	return run(argv, false)
+}
+
+// failureWindow is how soon a detached command must fail to be reported. A
+// later failure is only logged: xdg-open may stay alive as long as the
+// application it started, whose exit status says nothing about opening.
+const failureWindow = 10 * time.Second
+
+// ExecReport is Exec whose detached commands also report an early failure (no
+// application for the type, missing file) to report, from another goroutine.
+func ExecReport(report func(error)) Runner {
+	return func(argv []string, wait bool) error {
+		if wait {
+			return Exec(argv, true)
+		}
+		return startDetached(argv, report)
+	}
+}
+
 // Exec is the real Runner: detached start (new session, reaped in the
 // background) or a bounded wait.
 func Exec(argv []string, wait bool) error {
-	cmd := exec.Command(argv[0], argv[1:]...)
 	if wait {
+		cmd := exec.Command(argv[0], argv[1:]...)
 		done := make(chan error, 1)
 		if err := cmd.Start(); err != nil {
 			return err
@@ -260,17 +294,30 @@ func Exec(argv []string, wait bool) error {
 			return errors.New(argv[0] + " timed out")
 		}
 	}
+	return startDetached(argv, nil)
+}
+
+func startDetached(argv []string, report func(error)) error {
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	stderr := &cappedBuffer{max: maxStderr}
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	started := time.Now()
 	go func() {
-		// A detached command cannot report back to the caller; at least log
-		// why it failed (no handler for the type, no DISPLAY, ...).
+		// A detached command cannot return its result to the caller; log why
+		// it failed (no handler for the type, no DISPLAY, ...) and report it.
 		if err := cmd.Wait(); err != nil {
-			slog.Warn("external command failed", "command", argv[0], "error", err, "stderr", strings.TrimSpace(stderr.String()))
+			msg := strings.TrimSpace(stderr.String())
+			slog.Warn("external command failed", "command", argv[0], "error", err, "stderr", msg)
+			if report != nil && time.Since(started) < failureWindow {
+				if msg != "" {
+					err = fmt.Errorf("%w: %s", err, msg)
+				}
+				report(fmt.Errorf("%s failed: %w", argv[0], err))
+			}
 		}
 	}()
 	return nil

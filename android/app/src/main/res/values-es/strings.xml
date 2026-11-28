@@ -97,6 +97,13 @@
     <!-- previews -->
     <string name="no_preview">Sin vista previa</string>
     <string name="open_with">Abrir con…</string>
+    <string name="open_failed">No se pudo abrir este archivo</string>
+    <string name="play_failed">No se puede reproducir este archivo</string>
+    <string name="playback_position">Posición de reproducción</string>
+    <string name="page_of">Página %1$d de %2$d</string>
+    <string name="previous_page">Página anterior</string>
+    <string name="next_page">Página siguiente</string>
+    <string name="zoom_page">Ampliar página</string>
     <string name="play">Reproducir</string>
     <string name="pause">Pausar</string>
     <string name="file_size">Tamaño: %1$s</string>

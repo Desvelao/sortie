@@ -7,7 +7,18 @@ workflow publishes the matching section as the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+- Every file, including images, text, PDF and audio, has an "Open with…" button beside its name that lets you choose the app (read-only access); Ctrl+E does the same with a keyboard.
+- A slider to move within the audio being played.
+- PDF previews can be browsed page by page, with buttons or the Page Up / Page Down keys.
+- Tap a PDF page to read it full screen: pinch or double-tap to zoom, drag to move.
+
 ### Fixed
+- The audio preview keeps the cover and the player controls visible; the details scroll, title first.
+- Audio files without a date no longer get the year 1904 or the date the file was created.
+- Playing a broken or unsupported audio file shows a message instead of failing.
+- Audio pauses when the app is no longer in front or another app takes over the sound.
+- A picture that cannot be shown (such as SVG) now shows the file details.
 - A destination is no longer shown as ready when the destination folder is missing or is not a folder; the check now gives the same message the copy would.
 - The Copy button for the current file is disabled while none of its destinations can be copied: the destination folder does not exist, the path is invalid, or a variable of the template has no value.
 

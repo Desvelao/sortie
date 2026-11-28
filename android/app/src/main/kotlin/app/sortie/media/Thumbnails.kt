@@ -2,12 +2,8 @@ package app.sortie.media
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.pdf.PdfRenderer
 import android.media.MediaMetadataRetriever
-import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.exifinterface.media.ExifInterface
 import app.sortie.core.FileEntry
@@ -19,7 +15,7 @@ object Pictures {
     /** A bitmap of the file no larger than about [maxPx] on its long side, or null when it has no picture. */
     fun load(f: FileEntry, maxPx: Int): Bitmap? = try {
         when {
-            f.ext == ".pdf" -> pdfPage(f.path, maxPx)
+            f.ext == ".pdf" -> Pdf.page(f.path, 0, maxPx)?.bitmap
             Metadata.isVideo(f.ext) -> videoFrame(f.path, maxPx)
             Metadata.isAudio(f.ext) -> audioCover(f.path, maxPx)
             Metadata.isImage(f.ext) || f.mime.startsWith("image/") -> image(f.path, maxPx)
@@ -51,20 +47,6 @@ object Pictures {
         }
         return Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
     }
-
-    private fun pdfPage(path: String, maxPx: Int): Bitmap? =
-        ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            PdfRenderer(fd).use { r ->
-                if (r.pageCount == 0) return null
-                r.openPage(0).use { page ->
-                    val scale = maxPx.toFloat() / maxOf(page.width, page.height)
-                    val bmp = Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                    Canvas(bmp).drawColor(Color.WHITE)
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    bmp
-                }
-            }
-        }
 
     private fun videoFrame(path: String, maxPx: Int): Bitmap? = retriever(path) { it.frameAtTime?.let { b -> shrink(b, maxPx) } }
 

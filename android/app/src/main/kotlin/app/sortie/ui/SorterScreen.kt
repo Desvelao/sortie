@@ -102,6 +102,8 @@ import app.sortie.core.VarInfo
 import app.sortie.core.VarStatus
 import app.sortie.data.Storage
 import app.sortie.ui.previews.Preview
+import app.sortie.media.PdfPager
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -140,11 +142,24 @@ fun SorterScreen(vm: MainViewModel, ui: UiState) {
         }
     }
 
+    val openFailed = stringResource(R.string.open_failed)
+    val openWith: (FileEntry) -> Unit = { if (!Storage.openWith(context, it)) vm.say(openFailed) }
+
+    // The pagers of the previews on screen (two during a transition), for the page keys.
+    val pagers = remember { HashMap<String, PdfPager>() }
+
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Column(
-        Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { handleKey(it, vm) { requestCopy(false) } },
+        Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent {
+            handleKey(
+                it, vm,
+                copyCurrent = { requestCopy(false) },
+                openCurrent = { ui.current?.let(openWith) },
+                turnPage = { delta -> pagers[ui.current?.path]?.turn(delta) == true },
+            )
+        },
     ) {
         SorterTopBar(
             vm, ui,
@@ -191,7 +206,14 @@ fun SorterScreen(vm: MainViewModel, ui: UiState) {
                             (slideInHorizontally { it * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it * dir } + fadeOut())
                         },
                         label = "file",
-                    ) { f -> Preview(f, vm::metadata) }
+                    ) { f ->
+                        val pager = remember(f.path, f.modTimeMs) { PdfPager() }
+                        DisposableEffect(pager) {
+                            pagers[f.path] = pager
+                            onDispose { pagers.remove(f.path, pager) }
+                        }
+                        Preview(f, vm::metadata, openWith, pager)
+                    }
                 }
             }
         }
@@ -237,8 +259,17 @@ fun SorterScreen(vm: MainViewModel, ui: UiState) {
 private const val SWIPE_PX = 120f
 private val SHORTCUT = Regex("[A-Z0-9]|F([1-9]|1[0-2])")
 
-/** Hardware keys: arrows and Home/End move, tag shortcuts toggle, Ctrl+Enter copies the current file. */
-private fun handleKey(e: KeyEvent, vm: MainViewModel, copyCurrent: () -> Unit): Boolean {
+/**
+ * Hardware keys: arrows and Home/End move, tag shortcuts toggle, Ctrl+Enter copies the current file,
+ * Ctrl+E opens it with another app, Page Up/Down browse the pages of a PDF.
+ */
+private fun handleKey(
+    e: KeyEvent,
+    vm: MainViewModel,
+    copyCurrent: () -> Unit,
+    openCurrent: () -> Unit,
+    turnPage: (Int) -> Boolean,
+): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
     val enter = e.key == Key.Enter || e.key == Key.NumPadEnter
     return when {
@@ -247,6 +278,9 @@ private fun handleKey(e: KeyEvent, vm: MainViewModel, copyCurrent: () -> Unit): 
         e.key == Key.MoveHome -> true.also { vm.first() }
         e.key == Key.MoveEnd -> true.also { vm.last() }
         enter && e.isCtrlPressed -> true.also { copyCurrent() }
+        e.key == Key.E && e.isCtrlPressed -> true.also { openCurrent() }
+        e.key == Key.PageUp -> turnPage(-1)
+        e.key == Key.PageDown -> turnPage(1)
         e.isCtrlPressed || e.isAltPressed || e.isMetaPressed -> false
         else -> {
             val name = android.view.KeyEvent.keyCodeToString(e.key.nativeKeyCode).removePrefix("KEYCODE_")

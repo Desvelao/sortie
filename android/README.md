@@ -23,8 +23,8 @@ Native Android (Kotlin, Jetpack Compose, Material 3). Everything builds inside D
   they continue when you leave the app, and they can be cancelled without leaving partial files.
 - **History** lists every copy of a file. A copy interrupted by a crash or a kill is marked as interrupted, and
   leftover temporary files are reported (and removed only if you ask).
-- **Previews** for images (with EXIF rotation), text, PDF (first page), audio (cover, tags, playback), video
-  (frame) and other files (details, "Open with").
+- **Previews** for images (with EXIF rotation), text, PDF (page by page, with buttons or Page Up / Page Down; tap a page to zoom it full screen), audio (cover, tags, playback with a
+  position slider), video (frame) and other files (details). Every file has **Open with…** (Ctrl+E).
 - English and Spanish.
 
 ## Screenshots
@@ -53,6 +53,8 @@ progress.
 
 ## Known differences from the desktop app
 
+- **Open with…** always shows the system chooser and gives the chosen app read-only access. The desktop app opens
+  the default application, which gets the file itself.
 - PDF title and author are not read; only the page count is available as metadata.
 - Regular expressions use Java syntax, not Go RE2. Normal patterns behave the same.
 - Saving a profile from the forms drops its YAML comments (renaming or duplicating a profile keeps them, and so

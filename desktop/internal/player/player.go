@@ -33,6 +33,7 @@ type Player struct {
 	offset     time.Duration
 	onFinished func(path string)
 	gen        int // identifies the current track for its watcher goroutine
+	seekSeq    int // number of the latest Seek; older ones are discarded
 }
 
 func New() *Player { return &Player{} }
@@ -80,13 +81,15 @@ func (p *Player) Play(path string) error {
 }
 
 // Seek moves the current track to pos (clamped to its length). The track is
-// decoded again from the start up to pos, so the cost grows with pos; it keeps
-// the paused/playing state. It fails if nothing is loaded.
+// decoded again from the start up to pos, so the cost grows with pos; that work
+// is done without holding the lock, so the other methods stay responsive. It
+// keeps the paused/playing state. A Seek overtaken by a newer one, or by a
+// change of track, does nothing. It fails if nothing is loaded.
 func (p *Player) Seek(pos time.Duration) error {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.refreshLocked()
 	if p.state == Stopped || p.src == nil {
+		p.mu.Unlock()
 		return fmt.Errorf("nothing is playing")
 	}
 	if pos < 0 {
@@ -95,13 +98,28 @@ func (p *Player) Seek(pos time.Duration) error {
 	if l := p.src.dur; l > 0 && pos > l {
 		pos = l
 	}
-	path, wasPaused := p.path, p.state == Paused
+	p.seekSeq++
+	seq, gen, path := p.seekSeq, p.gen, p.path
+	p.mu.Unlock()
+
 	// Open and decode the new position first: if that fails (file moved,
 	// decoder error) the current track keeps playing where it was.
-	t, err := p.prepareLocked(path, pos)
+	t, err := prepare(path, pos)
 	if err != nil {
 		return err
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refreshLocked()
+	if p.seekSeq != seq || p.gen != gen {
+		t.src.close()
+		return nil
+	}
+	if _, err := p.context(); err != nil {
+		t.src.close()
+		return err
+	}
+	wasPaused := p.state == Paused
 	p.stopLocked()
 	p.playLocked(t)
 	if wasPaused {
@@ -121,13 +139,10 @@ type prepared struct {
 	from time.Duration
 }
 
-func (p *Player) prepareLocked(path string, from time.Duration) (*prepared, error) {
+// prepare opens path and decodes it up to from. It needs no lock.
+func prepare(path string, from time.Duration) (*prepared, error) {
 	src, err := open(path)
 	if err != nil {
-		return nil, err
-	}
-	if _, err := p.context(); err != nil {
-		src.close()
 		return nil, err
 	}
 	conv := newConverter(src.r, src.rate, src.channels)
@@ -149,8 +164,12 @@ func (p *Player) playLocked(t *prepared) {
 }
 
 func (p *Player) startLocked(path string, from time.Duration) error {
-	t, err := p.prepareLocked(path, from)
+	t, err := prepare(path, from)
 	if err != nil {
+		return err
+	}
+	if _, err := p.context(); err != nil {
+		t.src.close()
 		return err
 	}
 	p.playLocked(t)
@@ -202,6 +221,17 @@ func (p *Player) TogglePause() {
 	case Paused:
 		p.op.Play()
 		p.state = Playing
+	}
+}
+
+// Pause pauses the current track; it does nothing unless one is playing.
+func (p *Player) Pause() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refreshLocked()
+	if p.state == Playing {
+		p.op.Pause()
+		p.state = Paused
 	}
 }
 

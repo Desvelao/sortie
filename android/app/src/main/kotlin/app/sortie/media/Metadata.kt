@@ -86,6 +86,16 @@ object Metadata {
     // "20210315T101500.000Z", as Android reports the creation time of a video
     private val mediaDate = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss[.SSS]'Z'")
 
+    /**
+     * The release year of an audio file: its year tag, or else its date tag. A date that is the
+     * creation time of the container (MP4 files without tags report 1904) is not a release year.
+     */
+    internal fun audioYear(year: String?, date: String?): Int? {
+        fun first(s: String?) = s?.trim()?.take(4)?.toIntOrNull()?.takeIf { it > 0 }
+        val tagged = date?.trim()?.takeUnless { runCatching { LocalDateTime.parse(it, mediaDate) }.isSuccess }
+        return first(year) ?: first(tagged)
+    }
+
     private fun media(path: String, out: MutableMap<String, String>, audio: Boolean, ext: String) {
         val r = MediaMetadataRetriever()
         try {
@@ -101,9 +111,8 @@ object Metadata {
             s(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { if (it > 0) out["duration"] = (it / 1000).toString() }
             val date = s(MediaMetadataRetriever.METADATA_KEY_DATE)?.trim()
             if (audio) {
-                val year = s(MediaMetadataRetriever.METADATA_KEY_YEAR)?.trim()?.take(4)?.toIntOrNull()
-                    ?: date?.take(4)?.toIntOrNull()
-                if (year != null && year > 0) {
+                val year = audioYear(s(MediaMetadataRetriever.METADATA_KEY_YEAR), date)
+                if (year != null) {
                     out["year"] = year.toString()
                     out["date"] = year.toString()
                 }

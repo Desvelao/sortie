@@ -255,3 +255,11 @@ func TestDownsamplingAttenuatesUltrasound(t *testing.T) {
 		t.Errorf("ultrasound leaked through at amplitude %d (input 20000)", peak)
 	}
 }
+
+func TestPauseWithoutTrackDoesNothing(t *testing.T) {
+	p := New()
+	p.Pause()
+	if st := p.Status(); st.State != Stopped {
+		t.Fatalf("state %v", st.State)
+	}
+}

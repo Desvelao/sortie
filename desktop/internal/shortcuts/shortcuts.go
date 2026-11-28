@@ -23,6 +23,18 @@ var Actions = []Action{
 	{"copy_current", "Copy current file", "Ctrl+Enter"},
 	{"focus_year", "Edit manual variable value", "Ctrl+Y"},
 	{"play", "Play / pause audio", "Space"},
+	{"open_external", "Open file with the default application", "Ctrl+E"},
+	{"page_prev", "Previous PDF page", "PageUp"},
+	{"page_next", "Next PDF page", "PageDown"},
+	{"zoom_in", "Zoom into the PDF page", "Ctrl+Up"},
+	{"zoom_out", "Zoom out of the PDF page", "Ctrl+Down"},
+}
+
+// addedLater marks actions introduced after the first release: an older
+// configuration may already use their default for something else, which must
+// leave them unbound rather than make the configuration invalid.
+var addedLater = map[string]bool{
+	"open_external": true, "page_prev": true, "page_next": true, "zoom_in": true, "zoom_out": true,
 }
 
 // Defaults returns action id → default binding text.
@@ -175,7 +187,8 @@ func Resolve(m map[string]string, tagKeys []string) (map[string]Binding, error) 
 	}
 	for _, a := range Actions {
 		text, ok := m[a.ID]
-		if !ok || strings.TrimSpace(text) == "" {
+		omitted := !ok || strings.TrimSpace(text) == ""
+		if omitted {
 			text = a.Default
 		}
 		b, err := Parse(text)
@@ -183,6 +196,9 @@ func Resolve(m map[string]string, tagKeys []string) (map[string]Binding, error) 
 			return nil, fmt.Errorf("%s: %w", a.Label, err)
 		}
 		if other, dup := used[b.String()]; dup {
+			if omitted && addedLater[a.ID] {
+				continue
+			}
 			return nil, fmt.Errorf("%s is used by both %q and %q", b, other, a.Label)
 		}
 		used[b.String()] = a.Label

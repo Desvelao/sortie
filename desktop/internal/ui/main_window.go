@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	"log/slog"
-	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -25,6 +24,7 @@ import (
 	"sortie/internal/database"
 	"sortie/internal/destination"
 	"sortie/internal/fileinfo"
+	"sortie/internal/launch"
 	"sortie/internal/player"
 	"sortie/internal/preview"
 	"sortie/internal/profile"
@@ -52,6 +52,8 @@ type MainWindow struct {
 	checkGen    atomic.Int64
 	checkCancel context.CancelFunc
 	notice      string
+	// startOpen opens a file externally; failed receives a late failure.
+	startOpen func(path string, failed func(error)) error
 
 	filter        *widget.Select
 	filmstrip     *Filmstrip
@@ -89,6 +91,9 @@ func NewMainWindow(a fyne.App, core *app.Application, cfg config.Config, cfgPath
 	}
 	m.previews, m.pcache, m.player = preview.Default(), preview.NewCache(6), player.New()
 	m.previewSem = make(chan struct{}, 2)
+	m.startOpen = func(path string, failed func(error)) error {
+		return launch.OpenFile(launch.DefaultEnv(), path, launch.ExecReport(failed))
+	}
 	m.viewer = NewFileViewer(m.setManualVar, m.clearManualVar, m.player, m.openExternal,
 		func(err error) { dialog.ShowError(err, m.win) })
 	m.tagPanel = NewTagPanel(m.toggleTag)
@@ -203,6 +208,15 @@ func (m *MainWindow) actions() map[string]func() {
 		"copy_current": func() { m.openCopyDialog(false) },
 		"focus_year":   func() { m.win.Canvas().Focus(m.viewer.ManualEntry) },
 		"play":         m.viewer.TogglePlayback,
+		"page_prev":    func() { m.viewer.TurnPage(-1) },
+		"page_next":    func() { m.viewer.TurnPage(1) },
+		"zoom_in":      func() { m.viewer.Zoom(1) },
+		"zoom_out":     func() { m.viewer.Zoom(-1) },
+		"open_external": func() {
+			if f, ok := m.core.Current(); ok {
+				m.openExternal(f.Path)
+			}
+		},
 	}
 }
 
@@ -527,10 +541,13 @@ func (m *MainWindow) refreshPreview(f fileinfo.FileInfo, ok bool) {
 	}()
 }
 
-// openExternal opens a file with the desktop's default application.
+// openExternal opens a file with the desktop's default application, pausing
+// the built-in player so the two do not play over each other.
 func (m *MainWindow) openExternal(path string) {
-	if err := fyne.CurrentApp().OpenURL(&url.URL{Scheme: "file", Path: path}); err != nil {
-		dialog.ShowError(fmt.Errorf("cannot open %s: %w", path, err), m.win)
+	m.player.Pause()
+	show := func(err error) { dialog.ShowError(fmt.Errorf("cannot open %s: %w", path, err), m.win) }
+	if err := m.startOpen(path, func(err error) { fyne.Do(func() { show(err) }) }); err != nil {
+		show(err)
 	}
 }
 

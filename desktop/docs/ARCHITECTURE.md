@@ -17,6 +17,7 @@ Business logic is independent of Fyne and testable without a display (`go test .
 | `internal/database` | SQLite (pure-Go driver), schema created on open, inventory, per-profile tags/assignments/manual values, history, session |
 | `internal/config` | application-wide JSON config (not use-case settings): defaults, validation, atomic save |
 | `internal/shortcuts` | shortcut parsing/validation (no GUI) |
+| `internal/pdfrender` | PDF pages to images (sandboxed PDFium); `pdftest` builds test documents |
 | `internal/media`, `preview`, `player`, `cache` | metadata readers (`media.Fields` feeds `metadata` variable sources), preview handlers, audio playback, thumbnail cache |
 | `internal/logging` | slog setup with a rotating log file |
 | `scripts/`, `packaging/` | build, release validation and clean-environment verification; install/uninstall scripts, desktop entry, icon, release README |
@@ -34,4 +35,5 @@ Business logic is independent of Fyne and testable without a display (`go test .
 - **Filtered view:** `Application.view` holds indices of matching files; the current file is pinned into the view while it is being edited, and dropped on the next move.
 - **Destination statuses** are computed on demand (never stored, they depend on the filesystem) and invalidated with a generation counter so stale background results are discarded.
 - **Previews are plugins** (`PreviewHandler`) run with panic recovery and a timeout; the UI never depends on a preview succeeding.
-- **Why no PDF/video rendering:** the only mature renderers are CGO/AGPL; the spec's fallback (metadata + open externally) is used.
+- **PDF rendering:** `internal/pdfrender` runs PDFium compiled to WebAssembly (go-pdfium + wazero): no CGO or system library, no file system access, bounded memory, one render at a time with a timeout. Its notices are in `packaging/licenses/pdfium.txt` (checked by the release script).
+- **Why no video rendering:** there is no suitable pure-Go decoder; metadata + open externally is used.

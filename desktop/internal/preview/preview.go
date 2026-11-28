@@ -30,8 +30,9 @@ type Field struct{ Label, Value string }
 type Preview struct {
 	Kind      Kind
 	Path      string
-	Image     image.Image // downscaled for display (KindImage)
-	Text      string      // KindText, or first-page excerpt for KindPDF
+	Image     image.Image // downscaled for display (KindImage), or the first page (KindPDF)
+	Pages     int         // pages that can be browsed with PDFPage (KindPDF with an Image)
+	Text      string      // KindText, or first-page excerpt for a KindPDF without an Image
 	Truncated bool
 	Fields    []Field
 	Notes     []string // e.g. why a preview is unavailable
@@ -44,6 +45,10 @@ type PreviewHandler interface {
 	CreatePreview(path string) (Preview, error)
 }
 
+// slowStarter is implemented by handlers that need longer than the registry's
+// timeout the first time they run.
+type slowStarter interface{ MinTimeout() time.Duration }
+
 // Registry dispatches to the first handler that accepts a file.
 type Registry struct {
 	handlers []PreviewHandler
@@ -51,13 +56,16 @@ type Registry struct {
 	inflight chan struct{} // bounds handlers still running (timed-out ones keep running)
 }
 
+// defaultTimeout is how long a handler may take.
+const defaultTimeout = 15 * time.Second
+
 // maxInflight is how many handlers may run at once; a handler that timed out
 // cannot be cancelled and holds its slot until it returns.
 const maxInflight = 8
 
 // NewRegistry builds a registry; order decides priority.
 func NewRegistry(h ...PreviewHandler) *Registry {
-	return &Registry{handlers: h, Timeout: 15 * time.Second, inflight: make(chan struct{}, maxInflight)}
+	return &Registry{handlers: h, Timeout: defaultTimeout, inflight: make(chan struct{}, maxInflight)}
 }
 
 // Default returns the registry with all built-in handlers.
@@ -104,6 +112,10 @@ func (r *Registry) Create(path, mimeType, ext string) Preview {
 			p, err := h.CreatePreview(path)
 			ch <- result{p, err}
 		}()
+		timeout := r.Timeout
+		if s, ok := h.(slowStarter); ok && timeout >= defaultTimeout {
+			timeout = max(timeout, s.MinTimeout())
+		}
 		select {
 		case res := <-ch:
 			if res.err != nil {
@@ -112,7 +124,7 @@ func (r *Registry) Create(path, mimeType, ext string) Preview {
 			}
 			res.p.Path = path
 			return res.p
-		case <-time.After(r.Timeout):
+		case <-time.After(timeout):
 			generic.Notes = []string{"Preview unavailable: timed out"}
 			return generic
 		}

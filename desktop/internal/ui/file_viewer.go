@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -25,6 +26,9 @@ type FileViewer struct {
 	onError    func(error)
 	audioPath  string
 	stopTicker chan struct{}
+	pager      *pdfPager                                     // nil unless a PDF with pages is shown
+	renderPage func(path string, i int) (image.Image, error) // draws a PDF page
+	pageSlot   chan struct{}                                 // one page is drawn at a time
 
 	root                             fyne.CanvasObject
 	name, ext, mime, size, mod, path *widget.Label
@@ -43,6 +47,7 @@ func NewFileViewer(onSet func(name, text string), onClear func(name string), pl 
 		name: widget.NewLabel(""), ext: widget.NewLabel(""), mime: widget.NewLabel(""),
 		size: widget.NewLabel(""), mod: widget.NewLabel(""), path: widget.NewLabel(""),
 		varsBox: container.NewVBox(), manual: map[string]bool{},
+		renderPage: preview.PDFPage, pageSlot: make(chan struct{}, 1),
 	}
 	v.varSelect = widget.NewSelect(nil, func(string) { v.updateClear() })
 	v.ManualEntry = widget.NewEntry()
@@ -76,19 +81,19 @@ func (v *FileViewer) setPreview(o fyne.CanvasObject) {
 
 // ShowLoading indicates that a preview is being prepared.
 func (v *FileViewer) ShowLoading() {
-	v.endAudio()
+	v.endPreview()
 	v.setPreview(container.NewCenter(widget.NewLabel("Loading preview…")))
 }
 
 // Clear removes the preview.
 func (v *FileViewer) Clear() {
-	v.endAudio()
+	v.endPreview()
 	v.setPreview(container.NewCenter(widget.NewLabel("")))
 }
 
 // ShowPreview renders a finished preview.
 func (v *FileViewer) ShowPreview(p preview.Preview) {
-	v.endAudio()
+	v.endPreview()
 	var main fyne.CanvasObject
 	switch {
 	case p.Kind == preview.KindImage && p.Image != nil:
@@ -123,29 +128,88 @@ func (v *FileViewer) ShowPreview(p preview.Preview) {
 		l.TextStyle = fyne.TextStyle{Italic: true}
 		bottom = append(bottom, l)
 	}
+	// controls stay in view; only the details above them scroll
+	var controls []fyne.CanvasObject
 	if p.Kind == preview.KindAudio && p.Playable {
-		bottom = append(bottom, v.audioControls(p.Path))
+		controls = append(controls, v.audioControls(p.Path))
 	}
-	if p.Kind != preview.KindImage && p.Kind != preview.KindText && v.openFile != nil {
+	if v.openFile != nil {
 		path := p.Path
-		bottom = append(bottom, widget.NewButton("Open with default application", func() { v.openFile(path) }))
+		controls = append(controls, widget.NewButton("Open with default application", func() { v.openFile(path) }))
 	}
 	box := container.NewVBox(bottom...)
-	if main == nil {
-		v.setPreview(container.NewVScroll(box))
+	if p.Kind == preview.KindPDF && p.Image != nil {
+		// the page needs the height: the details go beside it
+		v.pager = newPDFPager(p.Image, p.Pages, v.pageLoader(p.Path))
+		details := container.NewBorder(nil, container.NewVBox(controls...), nil, nil, container.NewVScroll(box))
+		split := container.NewHSplit(v.pager.object, details)
+		split.SetOffset(0.65)
+		v.setPreview(split)
 		return
 	}
-	v.setPreview(container.NewBorder(nil, box, nil, nil, main))
+	foot := container.NewVBox(controls...)
+	if main == nil {
+		v.setPreview(container.NewBorder(nil, foot, nil, nil, container.NewVScroll(box)))
+		return
+	}
+	v.setPreview(container.NewBorder(nil, container.NewVBox(box, foot), nil, nil, main))
+}
+
+// pageLoader draws pages of path in the background, skipping those the user
+// has already left.
+func (v *FileViewer) pageLoader(path string) pageLoader {
+	return func(i int, stale func() bool, done func(image.Image, error)) {
+		go func() {
+			v.pageSlot <- struct{}{}
+			defer func() { <-v.pageSlot }()
+			if stale() {
+				return
+			}
+			img, err := v.renderPage(path, i)
+			fyne.Do(func() { done(img, err) })
+		}()
+	}
+}
+
+// TurnPage moves delta pages through the previewed PDF (PageUp / PageDown).
+func (v *FileViewer) TurnPage(delta int) {
+	if v.pager != nil {
+		v.pager.turn(delta)
+	}
+}
+
+// Zoom moves delta zoom levels of the previewed PDF page (Ctrl+Up / Ctrl+Down).
+func (v *FileViewer) Zoom(delta int) {
+	if v.pager != nil {
+		v.pager.zoom(delta)
+	}
+}
+
+// endPreview stops whatever the preview being replaced still runs.
+func (v *FileViewer) endPreview() {
+	v.endAudio()
+	if v.pager != nil {
+		v.pager.stop()
+		v.pager = nil
+	}
 }
 
 func (v *FileViewer) audioControls(path string) fyne.CanvasObject {
 	v.audioPath = path
-	play := widget.NewButton("▶ Play", nil)
+	play := widget.NewButton("▶ Play", v.TogglePlayback)
 	stop := widget.NewButton("■ Stop", func() { v.player.Stop() })
-	bar := widget.NewProgressBar()
-	bar.TextFormatter = func() string { return "" }
-	clock := widget.NewLabel("0:00")
-	play.OnTapped = v.TogglePlayback
+	seek := newSeekBar(path, func(pos time.Duration, done func()) {
+		// decoding up to pos can take a while: keep the window responsive
+		go func() {
+			err := v.player.Seek(pos)
+			fyne.Do(func() {
+				done()
+				if err != nil && v.onError != nil {
+					v.onError(err)
+				}
+			})
+		}()
+	})
 	done := make(chan struct{})
 	v.stopTicker = done
 	go func() {
@@ -167,18 +231,12 @@ func (v *FileViewer) audioControls(path string) fyne.CanvasObject {
 					default:
 						play.SetText("▶ Play")
 					}
-					if mine && st.Length > 0 {
-						bar.SetValue(float64(st.Position) / float64(st.Length))
-						clock.SetText(preview.FormatDuration(st.Position) + " / " + preview.FormatDuration(st.Length))
-					} else if !mine {
-						bar.SetValue(0)
-						clock.SetText("0:00")
-					}
+					seek.show(st)
 				})
 			}
 		}
 	}()
-	return container.NewBorder(nil, nil, container.NewHBox(play, stop), clock, bar)
+	return container.NewBorder(nil, nil, container.NewHBox(play, stop), seek.clock, seek.slider)
 }
 
 // TogglePlayback plays, pauses or resumes the previewed audio file (Space).
