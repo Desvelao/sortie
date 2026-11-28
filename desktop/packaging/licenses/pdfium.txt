@@ -1,7 +1,8 @@
 PDFium (rendering of PDF pages) is embedded as a WebAssembly module, shipped inside github.com/klippa-app/go-pdfium.
 Notices reviewed for go-pdfium v1.21.5.
-It and the libraries compiled into it are covered by the notices below (taken from the WebAssembly release of
-github.com/bblanchon/pdfium-binaries, PDFium MAJOR=160 MINOR=0 BUILD=8179 PATCH=0).
+go-pdfium v1.21.5 bundles PDFium build 8165 (chromium/8165). It and the libraries compiled into it are covered
+by the notices below, the license files of that build's WebAssembly release at
+github.com/bblanchon/pdfium-binaries.
 Where a component offers a choice of licenses, the permissive one applies (FreeType: the FreeType License).
 Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved.
 This software is based in part on the work of the Independent JPEG Group.

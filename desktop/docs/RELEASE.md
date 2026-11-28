@@ -25,7 +25,7 @@ Archive contents: `sortie`, `README.txt`, `LICENSE`, `THIRD_PARTY_LICENSES.txt`,
     ./scripts/verify_release.sh fedora   # only names containing "fedora"
 For each distribution a fresh container gets **only** the documented runtime packages (plus Xvfb and Mesa software rendering, which a real desktop provides). It then unpacks the *archive*, verifies checksums, resolves all libraries, runs `--version`, `--self-test` and the GUI start-up test as a fresh user home, checks that data appears under `$HOME` and that the program folder is untouched, and tests `install.sh`/`uninstall.sh` (user data must survive). Logs go to `verify-logs/`.
 
-## Verified distributions (0.1.0, 2026-11-18)
+## Verified distributions (0.1.0, 2026-11-28)
 Re-run `make verify-release` for every release and update this table (version, date, results).
 
 | Distribution | glibc | Result |

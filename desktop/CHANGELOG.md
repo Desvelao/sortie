@@ -7,25 +7,20 @@ change that also applies to Android must be recorded in `../android/CHANGELOG.md
 
 ## [Unreleased]
 
-### Added
-- Every file, including images and text, has an *Open with default application* button; the new shortcut Ctrl+E (configurable) does the same.
-- A slider to move within the audio being played.
-- PDF previews show the pages themselves, with buttons and PageUp/PageDown (configurable) to browse them, and zoom (buttons or Ctrl+Up/Ctrl+Down).
-
-### Fixed
-- The audio and open buttons stay in view when the file details do not fit.
-- Opening a file externally pauses the built-in audio player.
-- A message is shown when no application can open a file, instead of only logging it.
-- A destination is no longer shown as ready when the destination folder is missing or is not a folder; the check now gives the same message the copy would.
-- The Copy button for the current file is disabled while none of its destinations can be copied: the destination folder does not exist, the path is invalid, or a variable of the template has no value.
-
-## [0.1.0] - 2026-11-18
+## [0.1.0] - 2026-11-28
 
 ### Added
 - Keyboard-driven sorting of the files of a folder with tags, copying them into folders built from templates.
 - Profiles as YAML files: variables extracted from the file name, folder, metadata or modification time, manual
   values, per-tag destination templates, conflict policies.
+- The destination of each tag and whether it is ready, already copied or in conflict; the Copy button for the current
+  file is disabled while none of its destinations can be copied.
 - Write-safe copying (temp file, fsync, SHA-256 read-back, atomic no-clobber rename) with resumable batches.
 - Previews for images, text, PDF, audio and video; thumbnail filmstrip with a size-limited cache.
+- PDF pages can be browsed with buttons or PageUp/PageDown and zoomed with buttons or Ctrl+Up/Ctrl+Down. They are
+  drawn by a bundled, sandboxed PDFium; no system library is needed.
+- Audio playback (MP3, FLAC, WAV, OGG) with a position slider.
+- *Open with default application* for every file (Ctrl+E), with a message when no application can open it.
+- Configurable keyboard shortcuts.
 - Validated release tarball for Linux amd64 (see `docs/RELEASE.md`).
 - Desktop and Android release together: one tag publishes one GitHub Release with the tarball, the signed APK/AAB and checksums.
