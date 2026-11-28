@@ -41,3 +41,6 @@ Thumbs.db
 # Signing material: only ever stored as GitHub Actions secrets
 *.b64
 signing-secrets*
+
+# Dev APKs (make dev)
+dist/

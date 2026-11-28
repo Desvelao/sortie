@@ -32,7 +32,7 @@ make help              # list the targets
 make image             # build the dev images (once)
 make check             # version check + desktop checks + android tests and lint
 make desktop-run       # run the desktop app (needs a display)
-make android-debug     # build the debug APK (android/app/build/outputs/apk/debug)
+make dev               # debug APK in android/dist/<app>-<version>-<yyyymmddhhmm>.apk
 make android-install   # install it on a connected device or emulator
 ```
 

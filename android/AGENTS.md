@@ -31,7 +31,7 @@ desktop-compatible YAML. Copy only: sources are never modified or deleted. All f
 make image      # once, and after Dockerfile changes
 make check      # the standard check: unit tests and lint
 make check-release  # release lint and R8 shrinking (no signing needed)
-make debug      # debug APK
+make dev        # debug APK in dist/<app>-<version>-<yyyymmddhhmm>.apk (versionName `<version>-YYYYMMDDHHmm`, versionCode `yyMMddHH`)
 make install    # needs a device/emulator
 make release    # needs signing (README)
 ```

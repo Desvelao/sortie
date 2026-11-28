@@ -58,7 +58,7 @@ make desktop-check   # gofmt, vet, tests, build, GUI smoke test
 make desktop-run     # run the desktop app (needs a display)
 make desktop-release # validated release tarball (desktop/release/)
 make android-check   # unit tests and lint
-make android-debug   # debug APK
+make dev             # android debug APK in android/dist/, date-stamped (also: make android-dev)
 make android-install # needs a device/emulator
 make android-release # needs signing (android/README.md)
 make check-version   # VERSION + changelog structure only
