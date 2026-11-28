@@ -38,7 +38,10 @@ ok "$("$D/sortie" --version)"
 export HOME=/tmp/fs-home
 rm -rf "$HOME"; mkdir -p "$HOME"
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
-before=$(cd "$D" && ls -lR)
+# names, sizes, times and modes of the program folder. The "total" lines of ls count disk blocks,
+# which the file system may allocate later, without anything having been written.
+snapshot() { ( cd "$D" && ls -lR | grep -v '^total ' ); }
+before=$(snapshot)
 
 out=$("$D/sortie" --self-test) || { echo "$out"; fail "self-test"; }
 echo "$out" | grep -q 'SELF-TEST OK' || { echo "$out"; fail "self-test"; }
@@ -51,7 +54,7 @@ if [ "${SKIP_GUI:-0}" != 1 ]; then
   test -f "$HOME/.local/state/sortie/sortie.log"  || fail "log not created under \$HOME"
   ok "data created under \$HOME, not in the program folder"
 fi
-after=$(cd "$D" && ls -lR)
+after=$(snapshot)
 [ "$before" = "$after" ] || fail "program folder was modified while running"
 ok "program folder untouched"
 
